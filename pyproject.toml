@@ -4,7 +4,9 @@ version = "1.0.0"
 description = "Hold styr på dine vagter, din løn og dit SU-fribeløb direkte fra terminalen."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "streamlit>=1.40",
+]
 
 [project.scripts]
 vagtlon = "vagtlon.cli:main"
