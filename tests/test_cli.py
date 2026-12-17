@@ -2,7 +2,8 @@ from datetime import date
 
 import pytest
 
-from vagtlon.cli import kr, main
+from vagtlon.cli import main
+from vagtlon.visning import kr
 
 
 @pytest.fixture(autouse=True)

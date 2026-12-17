@@ -1,42 +1,24 @@
 """Kommandolinjen: læser brugerens input, kalder beregningen og skriver resultatet ud."""
 
 import argparse
+import subprocess
 import sys
 from datetime import date
+from pathlib import Path
 
 from vagtlon import beregning, lager
 from vagtlon.beregning import Indstillinger, Vagt
 from vagtlon.fejl import BrugerFejl
 from vagtlon.parsing import parse_dato, parse_maaned, parse_tidsrum
-
-UGEDAGE = ["man", "tir", "ons", "tor", "fre", "lør", "søn"]
-MAANEDER = [
-    "januar", "februar", "marts", "april", "maj", "juni",
-    "juli", "august", "september", "oktober", "november", "december",
-]  # fmt: skip
-
-# Månedsfribeløb for 2026 fra su.dk. Brugeren kan ændre dem i `vagtlon opsaet`.
-STANDARD_FRIBELOEB_LAVESTE = 20749.0
-STANDARD_FRIBELOEB_MELLEMSTE = 23598.0
-
-
-def kr(beloeb: float) -> str:
-    """1234.5 -> '1.234,50 kr.' (dansk talformat)."""
-    if abs(beloeb) < 0.005:  # undgå "-0,00 kr."
-        beloeb = 0.0
-    return f"{beloeb:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " kr."
-
-
-def tal(vaerdi: float, decimaler: int = 1) -> str:
-    return f"{vaerdi:.{decimaler}f}".replace(".", ",")
-
-
-def beskriv_vagt(vagt: Vagt) -> str:
-    dag = f"{UGEDAGE[vagt.dato.weekday()]} {vagt.dato.day}/{vagt.dato.month}"
-    tid = f"{vagt.start:%H:%M}-{vagt.slut:%H:%M}"
-    pause = f" (pause {vagt.pause_minutter} min)" if vagt.pause_minutter else ""
-    return f"{dag} {vagt.dato.year}  {tid}{pause}  {tal(vagt.timer)} t"
-
+from vagtlon.visning import (
+    ESTIMAT_BEMAERKNING,
+    MAANEDER,
+    STANDARD_FRIBELOEB_LAVESTE,
+    STANDARD_FRIBELOEB_MELLEMSTE,
+    beskriv_vagt,
+    kr,
+    tal,
+)
 
 # ---------- opsaet ----------
 
@@ -189,8 +171,18 @@ def kommando_status(_args: argparse.Namespace) -> int:
     print(f"  Tilbage:            {kr(status.tilbage):>15}")
     print()
     vis_fribeloeb_kort(ind, idag)
-    print("\nBemærk: Tallene er et estimat. SU's endelige opgørelse bygger på din årsopgørelse.")
+    print(f"\nBemærk: {ESTIMAT_BEMAERKNING}")
     return 0
+
+
+def kommando_web(_args: argparse.Namespace) -> int:
+    """Starter Streamlit-siden i browseren (http://localhost:8501)."""
+    side = Path(__file__).with_name("web.py")
+    kommando = [sys.executable, "-m", "streamlit", "run", str(side)]
+    # Kun tilgængelig fra denne computer, ingen brugsstatistik, og ingen "Deploy"-knap.
+    kommando += ["--server.address", "localhost", "--browser.gatherUsageStats", "false"]
+    kommando += ["--client.toolbarMode", "minimal"]
+    return subprocess.run(kommando).returncode
 
 
 # ---------- opbygning af kommandoer ----------
@@ -226,6 +218,9 @@ def byg_parser() -> argparse.ArgumentParser:
 
     status = kommandoer.add_parser("status", help="løn denne måned og SU-fribeløb i år")
     status.set_defaults(funktion=kommando_status)
+
+    web = kommandoer.add_parser("web", help="åbn vagtlon i browseren")
+    web.set_defaults(funktion=kommando_web)
     return parser
 
 
