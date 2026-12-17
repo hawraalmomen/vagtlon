@@ -4,7 +4,7 @@
 
 `vagtlon` er et lille værktøj for studerende på SU med et timelønnet studiejob. Det kan bruges både i terminalen og i browseren. Du skriver dine vagter ind, og værktøjet viser:
 
-- hvad du kan forvente at få udbetalt i denne måned (før skat, AM-bidrag, A-skat, udbetalt)
+- hvad du har tjent indtil videre i denne måned, og hvad du kan forvente at få udbetalt (før skat, tillæg, AM-bidrag, A-skat)
 - hvor meget du har tjent i år i forhold til dit SU-fribeløb
 - hvor mange timer du kan arbejde mere i år, før du rammer fribeløbet
 
@@ -16,7 +16,7 @@ Alle data ligger lokalt på din egen computer (`~/.vagtlon`). Løn- og skatteopl
 
 ## Installation
 
-Kræver [uv](https://docs.astral.sh/uv/). Den eneste afhængighed er Streamlit.
+Kræver [uv](https://docs.astral.sh/uv/). Afhængighederne er Streamlit og python-dateutil, og uv installerer dem selv.
 
 ```bash
 uv tool install git+https://github.com/hawraalmomen/vagtlon
@@ -91,7 +91,7 @@ Inden for fribeløbet kan du arbejde ca. dette mere i 2026:
 - **Årsfribeløb** = månedsfribeløbet i SU-måneder + det mellemste fribeløb i måneder uden SU. Standardværdierne er 2026-satserne fra su.dk (20.749 og 23.598 kr. pr. måned). Opdatér dem med `vagtlon opsaet`, når satserne ændres.
 - **Indkomst i forhold til fribeløbet** = løn efter AM-bidrag. Startede du midt i året, kan du i opsætningen skrive, hvad du allerede har tjent.
 
-**Begrænsninger:** Resultatet er et estimat. Aften-, weekend- og helligdagstillæg, feriepenge og pension er ikke med, og SU's endelige opgørelse bygger på din årsopgørelse fra Skattestyrelsen. Ændrer du timelønnen eller tillæggene for et job, gælder de nye satser også for jobbets tidligere vagter. Tillæg lægges sammen, hvis fx en aftentime også er på en helligdag. Pausen trækkes kun fra grundlønnen, fordi appen ikke ved, hvornår på vagten den blev holdt. Overarbejde regnes pr. vagt, ikke pr. uge. "Timer tilbage" er regnet uden tillæg.
+**Begrænsninger:** Resultatet er et estimat. Weekendtillæg, feriepenge og pension er ikke med, og SU's endelige opgørelse bygger på din årsopgørelse fra Skattestyrelsen. Ændrer du timelønnen eller tillæggene for et job, gælder de nye satser også for jobbets tidligere vagter. Tillæg lægges sammen, hvis fx en aftentime også er på en helligdag. Pausen trækkes kun fra grundlønnen, fordi appen ikke ved, hvornår på vagten den blev holdt. Overarbejde regnes pr. vagt, ikke pr. uge. "Timer tilbage" er regnet uden tillæg.
 
 ## Opbygning
 
@@ -100,7 +100,7 @@ src/vagtlon/
 ├── cli.py         # kommandoerne i terminalen (argparse)
 ├── web.py         # siden i browseren (Streamlit)
 ├── visning.py     # fælles tekster og danske talformater
-├── beregning.py   # løn, skat og fribeløb: rene funktioner uden input/output
+├── beregning.py   # løn, tillæg, helligdage, skat og fribeløb: rene funktioner uden input/output
 ├── parsing.py     # forstår "17-23", "i-går", "5/12" osv.
 ├── lager.py       # indstillinger (JSON) og vagter (SQLite)
 └── fejl.py        # BrugerFejl: fejl, der vises som en venlig besked
