@@ -85,7 +85,7 @@ def side_vagter(ind: Indstillinger, database: lager.Database, idag: date) -> Non
         start = st.time_input("Start", value=time(8, 0), step=900)
         slut = st.time_input("Slut", value=time(16, 0), step=900)
         pause = st.number_input("Ubetalt pause (minutter)", min_value=0, step=5, value=0)
-        if st.form_submit_button("Gem vagt"):
+        if st.form_submit_button("Gem vagt", type="primary"):
             try:
                 vagt = Vagt(None, dato, start, slut, int(pause))
             except BrugerFejl as fejl:
@@ -161,7 +161,7 @@ def side_indstillinger(ind: Indstillinger | None) -> None:
             else 0.0,
         )
 
-        if st.form_submit_button("Gem indstillinger"):
+        if st.form_submit_button("Gem indstillinger", type="primary"):
             if timeloen <= 0:
                 st.error("Skriv din timeløn.")
                 return

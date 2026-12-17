@@ -182,6 +182,14 @@ def kommando_web(_args: argparse.Namespace) -> int:
     # Kun tilgængelig fra denne computer, ingen brugsstatistik, og ingen "Deploy"-knap.
     kommando += ["--server.address", "localhost", "--browser.gatherUsageStats", "false"]
     kommando += ["--client.toolbarMode", "minimal"]
+    # Varmt farvetema i stedet for Streamlits hvide standard.
+    kommando += [
+        "--theme.base", "light",
+        "--theme.primaryColor", "#C2410C",  # brændt orange: knapper og bjælke
+        "--theme.backgroundColor", "#FFF7ED",  # lys creme
+        "--theme.secondaryBackgroundColor", "#FFEDD5",  # fersken: felter og bokse
+        "--theme.textColor", "#431407",  # mørkebrun tekst
+    ]  # fmt: skip
     return subprocess.run(kommando).returncode
 
 
