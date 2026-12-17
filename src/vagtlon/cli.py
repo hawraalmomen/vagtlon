@@ -218,15 +218,23 @@ def kommando_status(_args: argparse.Namespace) -> int:
     idag = date.today()
     database = lager.Database()
 
-    seddel = beregning.beregn_maaned(database.hent(idag.year, idag.month), ind)
-    print(f"Løn for {MAANEDER[idag.month - 1]} {idag.year} (estimat, inkl. planlagte vagter)")
-    print(f"  Timer:         {tal(seddel.timer):>15}")
-    print(f"  Før skat:      {kr(seddel.brutto):>15}")
+    maaned = MAANEDER[idag.month - 1]
+    maanedens_vagter = database.hent(idag.year, idag.month)
+    seddel = beregning.beregn_maaned(maanedens_vagter, ind)  # hele måneden
+    # "Indtil videre" er kun de vagter, der allerede er gået (til og med i dag).
+    indtil_nu = beregning.beregn_maaned([v for v in maanedens_vagter if v.dato <= idag], ind)
+    print(f"Indtil videre i {maaned}: {kr(indtil_nu.netto)} efter skat\n")
+    print(f"Hele {maaned} {idag.year} (estimat, inkl. planlagte vagter)")
+    linjer = [("Timer:", tal(seddel.timer)), ("Før skat:", kr(seddel.brutto))]
     if seddel.tillaeg:
-        print(f"  Heraf tillæg:  {kr(seddel.tillaeg):>15}")
-    print(f"  AM-bidrag:     {kr(-seddel.am_bidrag):>15}")
-    print(f"  A-skat:        {kr(-seddel.a_skat):>15}")
-    print(f"  Udbetalt:      {kr(seddel.netto):>15}")
+        linjer.append(("Heraf tillæg:", kr(seddel.tillaeg)))
+    linjer += [
+        ("AM-bidrag:", kr(-seddel.am_bidrag)),
+        ("A-skat:", kr(-seddel.a_skat)),
+        ("Forventet udbetalt:", kr(seddel.netto)),
+    ]
+    for tekst, vaerdi in linjer:
+        print(f"  {tekst:<20}{vaerdi:>15}")
 
     status = beregning.fribeloeb_status(database.hent(idag.year), ind, idag)
     print(f"\nSU-fribeløb {idag.year} (løn efter AM-bidrag)")

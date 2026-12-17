@@ -53,17 +53,19 @@ vagtlon web                     # åbn vagtlon i browseren (http://localhost:850
 
 ### I browseren
 
-Foretrækker du ikke terminalen, så kør `vagtlon web` (eller `uv run vagtlon web` fra en klon). Siden har fire faner: **Status** (udbetaling, fribeløb og timer tilbage), **Vagter** (registrér, ret og slet vagter), **Jobs** (tilføj, ret og slet jobs og deres tillæg) og **Indstillinger**. Den bruger samme database som terminalen, så du kan skifte frit mellem dem. Stop siden med Ctrl+C i terminalen.
+Foretrækker du ikke terminalen, så kør `vagtlon web` (eller `uv run vagtlon web` fra en klon). Siden har fire faner: **Status** (udbetaling, fribeløb og timer tilbage), **Vagter** (registrér, ret og slet vagter; tider skrives præcist, fx 17:07), **Jobs** (tilføj, ret og slet jobs og deres tillæg) og **Indstillinger**. Den bruger samme database som terminalen, så du kan skifte frit mellem dem. Stop siden med Ctrl+C i terminalen.
 
 Eksempel på `vagtlon status`:
 
 ```
-Løn for december 2026 (estimat, inkl. planlagte vagter)
-  Timer:                    21,5
-  Før skat:         3.474,19 kr.
-  AM-bidrag:         -277,93 kr.
-  A-skat:               0,00 kr.
-  Udbetalt:         3.196,25 kr.
+Indtil videre i december: 1.480,78 kr. efter skat
+
+Hele december 2026 (estimat, inkl. planlagte vagter)
+  Timer:                         21,5
+  Før skat:              3.474,19 kr.
+  AM-bidrag:              -277,93 kr.
+  A-skat:                    0,00 kr.
+  Forventet udbetalt:    3.196,25 kr.
 
 SU-fribeløb 2026 (løn efter AM-bidrag)
   Fribeløb i år:       248.988,00 kr.
@@ -77,6 +79,7 @@ Inden for fribeløbet kan du arbejde ca. dette mere i 2026:
 
 ## Sådan regner den
 
+- **Indtil videre** er udbetalingen efter skat for månedens vagter til og med i dag. **Forventet udbetalt** er hele måneden inkl. planlagte vagter.
 - **Løn før skat** = (timer × timeløn + tillæg) × (1 + fritvalg %). Hver vagt bruger satserne fra sit eget job, og alle jobs tæller med i fribeløbet. Vagter over midnat og ubetalt pause håndteres.
 - **Tillæg** angives i kr. pr. time for hvert job:
   - *Aftentillæg* for de minutter, der ligger i jobbets aftenperiode (standard 18:00–06:00).

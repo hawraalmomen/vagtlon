@@ -37,7 +37,8 @@ def test_hele_forloebet(monkeypatch, capsys):
 
     assert main([]) == 0  # uden kommando vises status
     ud = capsys.readouterr().out
-    assert "Udbetalt" in ud
+    assert "Indtil videre i" in ud
+    assert "Forventet udbetalt" in ud
     assert "timer hos Nomeco" in ud
 
     assert main(["slet", "1"]) == 0

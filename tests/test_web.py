@@ -16,14 +16,35 @@ def tom_datamappe(tmp_path, monkeypatch):
 
 
 def vaelg_tid(side, label, tidspunkt):
-    next(s for s in side.selectbox if s.label == label).select(tidspunkt)
+    noegle = {"Start": "ny_start", "Slut": "ny_slut"}[label]
+    side.text_input(key=noegle).set_value(f"{tidspunkt:%H:%M}")
 
 
 def test_tider_vises_med_kolon():
     gem_standard_indstillinger()
     side = AppTest.from_file(SIDE, default_timeout=30).run()
-    start = next(s for s in side.selectbox if s.label == "Start")
-    assert start.format_func(start.value) == "08:00"
+    assert side.text_input(key="ny_start").value == "08:00"
+
+
+def test_praecise_tidspunkter():
+    gem_standard_indstillinger()
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    side.text_input(key="ny_start").set_value("17:07")
+    side.text_input(key="ny_slut").set_value("22.53")
+    next(b for b in side.button if b.label == "Gem vagt").click().run()
+    assert not side.exception
+    vagt = lager.Database().hent()[0]
+    assert (vagt.start, vagt.slut) == (time(17, 7), time(22, 53))
+
+
+def test_ugyldig_tid_giver_fejl_ikke_crash():
+    gem_standard_indstillinger()
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    side.text_input(key="ny_start").set_value("25:00")
+    next(b for b in side.button if b.label == "Gem vagt").click().run()
+    assert not side.exception
+    assert "klokkeslæt" in side.error[0].value
+    assert lager.Database().hent() == []
 
 
 def gem_standard_indstillinger():
@@ -139,7 +160,7 @@ def test_ret_vagt_i_browseren():
     dato = next(d for d in side.date_input if d.key == f"ret_dato_{vagt_id}")
     assert dato.value == date(2026, 11, 21)  # formularen er udfyldt med vagtens værdier
     dato.set_value(date(2026, 4, 21))
-    next(s for s in side.selectbox if s.key == f"ret_slut_{vagt_id}").select(time(18))
+    side.text_input(key=f"ret_slut_{vagt_id}").set_value("18:00")
     next(b for b in side.button if b.label == "Gem ændringer").click().run()
 
     assert not side.exception
@@ -147,3 +168,16 @@ def test_ret_vagt_i_browseren():
     assert rettet.dato == date(2026, 4, 21)
     assert rettet.slut == time(18)
     assert "rettet" in side.success[0].value
+
+
+def test_indtil_videre_taeller_kun_vagter_til_og_med_i_dag():
+    gem_standard_indstillinger()
+    idag = date.today()
+    db = lager.Database()
+    db.tilfoej(Vagt(None, idag, time(8), time(18)))  # 10 t, tæller med
+    if idag.day < 28:  # en planlagt vagt senere i samme måned tæller ikke med
+        db.tilfoej(Vagt(None, idag.replace(day=28), time(8), time(18)))
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    metric = side.metric[0]
+    assert metric.label.startswith("Indtil videre i")
+    assert metric.value == "1.486,63 kr."  # 1.615,90 - 8 % AM-bidrag, under fradraget

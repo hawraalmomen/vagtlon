@@ -12,6 +12,7 @@ import streamlit as st
 from vagtlon import beregning, lager
 from vagtlon.beregning import Indstillinger, Job, Vagt
 from vagtlon.fejl import BrugerFejl
+from vagtlon.parsing import parse_tid
 from vagtlon.visning import (
     ESTIMAT_BEMAERKNING,
     MAANEDER,
@@ -22,8 +23,21 @@ from vagtlon.visning import (
     tal,
 )
 
-# Alle kvarterer i døgnet: 00:00, 00:15, ..., 23:45.
-TIDSPUNKTER = [time(t, m) for t in range(24) for m in (0, 15, 30, 45)]
+
+def tidsfelt(label: str, standard: time, key: str | None = None) -> str:
+    """Tekstfelt til et klokkeslæt. Bruges i stedet for st.time_input, så man kan skrive
+    præcise tider (fx 17:07), og så tiden altid vises med kolon uanset sprogindstillinger."""
+    return st.text_input(
+        label, value=klokkeslaet(standard), key=key, help="Skriv fx 17:00, 8:30 eller 17"
+    )
+
+
+def laes_tider(start_tekst: str, slut_tekst: str) -> tuple[time, time]:
+    """Samme parse_tid som i terminalen. Rejser BrugerFejl ved ugyldige tider."""
+    start, slut = parse_tid(start_tekst), parse_tid(slut_tekst)
+    if start == slut:
+        raise BrugerFejl("Start og slut kan ikke være det samme tidspunkt.")
+    return start, slut
 
 
 def klokkeslaet(tidspunkt: time) -> str:
@@ -45,10 +59,18 @@ def gem_besked_og_genindlaes(besked: str) -> None:
 
 def side_status(ind: Indstillinger, database: lager.Database, idag: date) -> None:
     status = beregning.fribeloeb_status(database.hent(idag.year), ind, idag)
-    seddel = beregning.beregn_maaned(database.hent(idag.year, idag.month), ind)
+    maaned = MAANEDER[idag.month - 1]
+    maanedens_vagter = database.hent(idag.year, idag.month)
+    seddel = beregning.beregn_maaned(maanedens_vagter, ind)  # hele måneden
+    # "Indtil videre" er kun de vagter, der allerede er gået (til og med i dag).
+    indtil_nu = beregning.beregn_maaned([v for v in maanedens_vagter if v.dato <= idag], ind)
 
     kolonne1, kolonne2, kolonne3 = st.columns(3)
-    kolonne1.metric(f"Udbetalt i {MAANEDER[idag.month - 1]}", kr(seddel.netto))
+    kolonne1.metric(
+        f"Indtil videre i {maaned}",
+        kr(indtil_nu.netto),
+        help="Udbetaling efter skat for vagter til og med i dag",
+    )
     kolonne2.metric("Tilbage af fribeløbet", kr(status.tilbage))
     timer = beregning.timer_tilbage(status, ind.standard_job)
     kolonne3.metric(f"Timer tilbage hos {ind.standard_job.navn}", tal(timer, 0))
@@ -64,10 +86,17 @@ def side_status(ind: Indstillinger, database: lager.Database, idag: date) -> Non
     if status.overskredet:
         st.error(f"Du er {kr(-status.tilbage)} over dit SU-fribeløb i {idag.year}.")
 
-    st.subheader(f"Løn for {MAANEDER[idag.month - 1]} {idag.year}")
+    st.subheader(f"Hele {maaned} {idag.year}, inkl. planlagte vagter")
     st.table(
         {
-            "Post": ["Timer", "Før skat", "Heraf tillæg", "AM-bidrag", "A-skat", "Udbetalt"],
+            "Post": [
+                "Timer",
+                "Før skat",
+                "Heraf tillæg",
+                "AM-bidrag",
+                "A-skat",
+                "Forventet udbetalt",
+            ],
             "Beløb": [
                 tal(seddel.timer),
                 kr(seddel.brutto),
@@ -104,27 +133,23 @@ def side_vagter(ind: Indstillinger, database: lager.Database, idag: date) -> Non
             else ind.standard_job
         )
         dato = st.date_input("Dato", value=idag, format="DD/MM/YYYY")
-        # En liste i stedet for st.time_input, så tiden altid vises med kolon (08:00),
-        # uanset sprogindstillingerne på brugerens computer.
-        start = st.selectbox("Start", TIDSPUNKTER, index=8 * 4, format_func=klokkeslaet)
-        slut = st.selectbox("Slut", TIDSPUNKTER, index=16 * 4, format_func=klokkeslaet)
+        start_tekst = tidsfelt("Start", time(8), key="ny_start")
+        slut_tekst = tidsfelt("Slut", time(16), key="ny_slut")
         pause = st.number_input("Ubetalt pause (minutter)", min_value=0, step=5, value=0)
         if st.form_submit_button("Gem vagt", type="primary"):
             try:
+                start, slut = laes_tider(start_tekst, slut_tekst)
                 vagt = Vagt(None, dato, start, slut, int(pause), job.navn)
             except BrugerFejl as fejl:
                 st.error(str(fejl))
             else:
-                if start == slut:
-                    st.error("Start og slut kan ikke være det samme tidspunkt.")
-                else:
-                    database.tilfoej(vagt)
-                    loen = beregning.beregn_vagt(vagt, job)
-                    tillaeg = f", heraf tillæg {kr(loen.tillaeg)}" if loen.tillaeg else ""
-                    beskrivelse = beskriv_vagt(vagt, jobnavn(ind, vagt))
-                    gem_besked_og_genindlaes(
-                        f"Vagt gemt: {beskrivelse} ({kr(loen.i_alt)} før skat{tillaeg})"
-                    )
+                database.tilfoej(vagt)
+                loen = beregning.beregn_vagt(vagt, job)
+                tillaeg = f", heraf tillæg {kr(loen.tillaeg)}" if loen.tillaeg else ""
+                beskrivelse = beskriv_vagt(vagt, jobnavn(ind, vagt))
+                gem_besked_og_genindlaes(
+                    f"Vagt gemt: {beskrivelse} ({kr(loen.i_alt)} før skat{tillaeg})"
+                )
 
     vagter = list(reversed(database.hent()))  # nyeste først
     st.subheader("Dine vagter")
@@ -165,20 +190,8 @@ def ret_vagt(ind: Indstillinger, database: lager.Database, vagt: Vagt) -> None:
         dato = st.date_input(
             "Dato", value=vagt.dato, format="DD/MM/YYYY", key=f"ret_dato_{vagt.id}"
         )
-        start = st.selectbox(
-            "Start",
-            TIDSPUNKTER,
-            index=naermeste_tid(vagt.start),
-            format_func=klokkeslaet,
-            key=f"ret_start_{vagt.id}",
-        )
-        slut = st.selectbox(
-            "Slut",
-            TIDSPUNKTER,
-            index=naermeste_tid(vagt.slut),
-            format_func=klokkeslaet,
-            key=f"ret_slut_{vagt.id}",
-        )
+        start_tekst = tidsfelt("Start", vagt.start, key=f"ret_start_{vagt.id}")
+        slut_tekst = tidsfelt("Slut", vagt.slut, key=f"ret_slut_{vagt.id}")
         pause = st.number_input(
             "Ubetalt pause (minutter)",
             min_value=0,
@@ -187,10 +200,8 @@ def ret_vagt(ind: Indstillinger, database: lager.Database, vagt: Vagt) -> None:
             key=f"ret_pause_{vagt.id}",
         )
         if st.form_submit_button("Gem ændringer", type="primary"):
-            if start == slut:
-                st.error("Start og slut kan ikke være det samme tidspunkt.")
-                return
             try:
+                start, slut = laes_tider(start_tekst, slut_tekst)
                 ny = Vagt(vagt.id, dato, start, slut, int(pause), job.navn)
             except BrugerFejl as fejl:
                 st.error(str(fejl))
@@ -199,12 +210,6 @@ def ret_vagt(ind: Indstillinger, database: lager.Database, vagt: Vagt) -> None:
             gem_besked_og_genindlaes(
                 f"Vagt #{vagt.id} rettet: {beskriv_vagt(ny, jobnavn(ind, ny))}"
             )
-
-
-def naermeste_tid(tidspunkt: time) -> int:
-    """Index i TIDSPUNKTER for det kvarter, der ligger tættest på (fx 17:10 -> 17:15)."""
-    minutter = tidspunkt.hour * 60 + tidspunkt.minute
-    return min(round(minutter / 15), len(TIDSPUNKTER) - 1)
 
 
 def jobnavn(ind: Indstillinger, vagt: Vagt) -> str | None:
@@ -244,20 +249,14 @@ def job_formular(noegle: str, job: Job | None, knap: str) -> Job | None:
             value=float(job.aftentillaeg) if job else 0.0,
             key=f"{noegle}_aften",
         )
-        aften_fra = kol2.selectbox(
-            "Aften fra",
-            TIDSPUNKTER,
-            index=naermeste_tid(job.aften_fra if job else time(18)),
-            format_func=klokkeslaet,
-            key=f"{noegle}_aften_fra",
-        )
-        aften_til = kol3.selectbox(
-            "Aften til",
-            TIDSPUNKTER,
-            index=naermeste_tid(job.aften_til if job else time(6)),
-            format_func=klokkeslaet,
-            key=f"{noegle}_aften_til",
-        )
+        with kol2:
+            aften_fra = tidsfelt(
+                "Aften fra", job.aften_fra if job else time(18), key=f"{noegle}_aften_fra"
+            )
+        with kol3:
+            aften_til = tidsfelt(
+                "Aften til", job.aften_til if job else time(6), key=f"{noegle}_aften_til"
+            )
         kol1, kol2, kol3 = st.columns(3)
         helligdag = kol1.number_input(
             "Helligdagstillæg",
@@ -286,8 +285,8 @@ def job_formular(noegle: str, job: Job | None, knap: str) -> Job | None:
                     timeloen,
                     fritvalg,
                     aften,
-                    aften_fra,
-                    aften_til,
+                    parse_tid(aften_fra),
+                    parse_tid(aften_til),
                     helligdag,
                     overarbejde,
                     overarbejde_efter,
