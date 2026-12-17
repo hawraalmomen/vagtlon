@@ -4,17 +4,21 @@ import pytest
 
 from vagtlon.beregning import (
     Indstillinger,
+    Job,
     Vagt,
     aarsfribeloeb,
     beregn_maaned,
+    beregn_vagt,
+    brutto,
+    danske_helligdage,
     fribeloeb_status,
     timer_tilbage,
 )
 from vagtlon.fejl import BrugerFejl
 
+NOMECO = Job("Nomeco", 146.90, 10)
 IND = Indstillinger(
-    timeloen=146.90,
-    fritvalg_procent=10,
+    jobs=(NOMECO,),
     traekprocent=37,
     maanedsfradrag=4000,
     su_maaneder=12,
@@ -23,8 +27,8 @@ IND = Indstillinger(
 )
 
 
-def vagt(dag: date, start: int, slut: int, pause: int = 0) -> Vagt:
-    return Vagt(None, dag, time(start), time(slut), pause)
+def vagt(dag: date, start: int, slut: int, pause: int = 0, job: str = "") -> Vagt:
+    return Vagt(None, dag, time(start), time(slut), pause, job)
 
 
 def test_almindelig_vagt():
@@ -45,7 +49,7 @@ def test_for_lang_pause_afvises():
 
 
 def test_timeloen_med_fritvalg():
-    assert IND.effektiv_timeloen == pytest.approx(161.59)
+    assert NOMECO.effektiv_timeloen == pytest.approx(161.59)
 
 
 def test_maaned_med_skat():
@@ -102,9 +106,125 @@ def test_overskredet_fribeloeb():
     )
     status = fribeloeb_status([], ind, date(2026, 12, 1))
     assert status.overskredet
-    assert timer_tilbage(status, ind) == 0
+    assert timer_tilbage(status, NOMECO) == 0
 
 
 def test_timer_tilbage():
     status = fribeloeb_status([], IND, date(2026, 6, 1))
-    assert timer_tilbage(status, IND) == pytest.approx(12 * 20749 / (161.59 * 0.92))
+    assert timer_tilbage(status, NOMECO) == pytest.approx(12 * 20749 / (161.59 * 0.92))
+
+
+# ---------- flere jobs ----------
+
+EKSAMEN = Job("Eksamensvagt", 160.0)
+TO_JOBS = Indstillinger(**{**IND.__dict__, "jobs": (NOMECO, EKSAMEN)})
+
+
+def test_hver_vagt_faar_sit_eget_jobs_timeloen():
+    vagter = [
+        vagt(date(2026, 12, 5), 8, 18, job="Nomeco"),  # 10 t * 161,59
+        vagt(date(2026, 12, 6), 8, 12, job="Eksamensvagt"),  # 4 t * 160
+    ]
+    assert brutto(vagter, TO_JOBS) == pytest.approx(1615.90 + 640)
+
+
+def test_vagt_uden_job_bruger_standardjobbet():
+    assert brutto([vagt(date(2026, 12, 5), 8, 18)], TO_JOBS) == pytest.approx(1615.90)
+
+
+def test_vagt_med_slettet_job_bruger_standardjobbet():
+    assert brutto([vagt(date(2026, 12, 5), 8, 18, job="Findes ikke")], TO_JOBS) == pytest.approx(
+        1615.90
+    )
+
+
+def test_find_job_skelner_ikke_store_og_smaa_bogstaver():
+    assert TO_JOBS.find_job(" eksamensVAGT ") == EKSAMEN
+    assert TO_JOBS.find_job("Netto") is None
+
+
+def test_alle_jobs_taeller_med_i_fribeloebet():
+    vagter = [
+        vagt(date(2026, 12, 5), 8, 18, job="Nomeco"),
+        vagt(date(2026, 12, 6), 8, 12, job="Eksamensvagt"),
+    ]
+    status = fribeloeb_status(vagter, TO_JOBS, date(2026, 12, 10))
+    assert status.optjent == pytest.approx((1615.90 + 640) * 0.92)
+
+
+@pytest.mark.parametrize(
+    ("navn", "timeloen", "fritvalg"), [("", 150, 0), ("X", 0, 0), ("X", 150, 101)]
+)
+def test_ugyldigt_job_afvises(navn, timeloen, fritvalg):
+    with pytest.raises(BrugerFejl):
+        Job(navn, timeloen, fritvalg)
+
+
+def test_mindst_et_job():
+    with pytest.raises(BrugerFejl):
+        Indstillinger(**{**IND.__dict__, "jobs": ()})
+
+
+# ---------- tillæg ----------
+
+
+def test_danske_helligdage_2026():
+    dage = danske_helligdage(2026)
+    assert date(2026, 4, 3) in dage  # langfredag
+    assert date(2026, 4, 6) in dage  # 2. påskedag
+    assert date(2026, 5, 14) in dage  # Kristi himmelfart
+    assert date(2026, 5, 25) in dage  # 2. pinsedag
+    assert date(2026, 12, 25) in dage
+    assert date(2026, 5, 1) not in dage  # store bededag er afskaffet
+    assert date(2023, 5, 5) in danske_helligdage(2023)  # men fandtes i 2023
+
+
+def test_aftentillaeg_over_midnat():
+    job = Job("Lager", 100, aftentillaeg=20, aften_fra=time(18), aften_til=time(6))
+    loen = beregn_vagt(vagt(date(2026, 12, 7), 16, 2), job)  # 16-02: 8 aftentimer (18-02)
+    assert loen.grundloen == 1000
+    assert loen.aftentillaeg == pytest.approx(8 * 20)
+
+
+def test_helligdagstillaeg_kun_paa_helligdagen():
+    job = Job("Lager", 100, helligdagstillaeg=50)
+    loen = beregn_vagt(vagt(date(2026, 12, 25), 20, 4), job)  # juledag 20-24, 26/12 00-04
+    assert loen.helligdagstillaeg == pytest.approx(8 * 50)  # 26/12 er også helligdag
+    loen = beregn_vagt(vagt(date(2026, 12, 24), 20, 4), job)  # 24/12 er ikke helligdag
+    assert loen.helligdagstillaeg == pytest.approx(4 * 50)
+
+
+def test_overarbejde_efter_antal_timer():
+    job = Job("Lager", 100, overarbejdstillaeg=30, overarbejde_efter_timer=8)
+    loen = beregn_vagt(vagt(date(2026, 12, 7), 6, 17, pause=60), job)  # 10 timer
+    assert loen.overarbejdstillaeg == pytest.approx(2 * 30)
+    assert beregn_vagt(vagt(date(2026, 12, 7), 8, 16), job).overarbejdstillaeg == 0
+
+
+def test_fritvalg_beregnes_ogsaa_af_tillaeg():
+    job = Job("Lager", 100, fritvalg_procent=10, aftentillaeg=20)
+    loen = beregn_vagt(vagt(date(2026, 12, 7), 18, 20), job)  # 2 aftentimer
+    assert loen.fritvalg == pytest.approx((200 + 40) * 0.10)
+    assert loen.i_alt == pytest.approx(264)
+
+
+def test_loenseddel_viser_tillaeg():
+    ind = Indstillinger(**{**IND.__dict__, "jobs": (Job("Lager", 100, aftentillaeg=20),)})
+    seddel = beregn_maaned([vagt(date(2026, 12, 7), 18, 20)], ind)
+    assert seddel.tillaeg == pytest.approx(40)
+    assert seddel.brutto == pytest.approx(240)
+
+
+def test_ingen_aftenperiode_naar_fra_og_til_er_ens():
+    job = Job("Lager", 100, aftentillaeg=20, aften_fra=time(0), aften_til=time(0))
+    assert beregn_vagt(vagt(date(2026, 12, 7), 18, 23), job).aftentillaeg == 0
+
+
+def test_ret_job_med_navn_der_findes_afvises():
+    with pytest.raises(BrugerFejl):
+        TO_JOBS.med_job_rettet(NOMECO, Job("eksamensvagt", 150))
+
+
+def test_negativt_tillaeg_afvises():
+    with pytest.raises(BrugerFejl):
+        Job("Lager", 100, aftentillaeg=-5)

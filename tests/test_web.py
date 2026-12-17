@@ -5,7 +5,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from vagtlon import lager
-from vagtlon.beregning import Indstillinger, Vagt
+from vagtlon.beregning import Indstillinger, Job, Vagt
 
 SIDE = str(Path(__file__).parents[1] / "src" / "vagtlon" / "web.py")
 
@@ -15,8 +15,19 @@ def tom_datamappe(tmp_path, monkeypatch):
     monkeypatch.setenv("VAGTLON_HOME", str(tmp_path))
 
 
+def vaelg_tid(side, label, tidspunkt):
+    next(s for s in side.selectbox if s.label == label).select(tidspunkt)
+
+
+def test_tider_vises_med_kolon():
+    gem_standard_indstillinger()
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    start = next(s for s in side.selectbox if s.label == "Start")
+    assert start.format_func(start.value) == "08:00"
+
+
 def gem_standard_indstillinger():
-    lager.gem_indstillinger(Indstillinger(146.9, 10, 37, 4000, 12, 20749, 23598))
+    lager.gem_indstillinger(Indstillinger((Job("Nomeco", 146.9, 10),), 37, 4000, 12, 20749, 23598))
 
 
 def test_foerste_besoeg_viser_opsaetning():
@@ -30,7 +41,7 @@ def test_gem_indstillinger_i_browseren():
     side.number_input[0].set_value(146.9)
     side.button[0].click().run()
     assert not side.exception
-    assert lager.hent_indstillinger().timeloen == 146.9
+    assert lager.hent_indstillinger().standard_job.timeloen == 146.9
     assert "gemt" in side.success[0].value
 
 
@@ -43,8 +54,8 @@ def test_timeloen_skal_udfyldes():
 def test_registrer_vagt():
     gem_standard_indstillinger()
     side = AppTest.from_file(SIDE, default_timeout=30).run()
-    side.time_input[0].set_value(time(8))
-    side.time_input[1].set_value(time(18))
+    vaelg_tid(side, "Start", time(8))
+    vaelg_tid(side, "Slut", time(18))
     side.button[0].click().run()  # "Gem vagt"
     assert not side.exception
     assert len(lager.Database().hent()) == 1
@@ -54,8 +65,8 @@ def test_registrer_vagt():
 def test_for_lang_pause_giver_fejl_ikke_crash():
     gem_standard_indstillinger()
     side = AppTest.from_file(SIDE, default_timeout=30).run()
-    side.time_input[0].set_value(time(8))
-    side.time_input[1].set_value(time(9))
+    vaelg_tid(side, "Start", time(8))
+    vaelg_tid(side, "Slut", time(9))
     side.number_input[0].set_value(60)
     side.button[0].click().run()
     assert not side.exception
@@ -68,9 +79,71 @@ def test_status_og_slet():
     lager.Database().tilfoej(Vagt(None, date.today(), time(8), time(18)))
     side = AppTest.from_file(SIDE, default_timeout=30).run()
     assert not side.exception
-    assert side.metric[2].label == "Timer tilbage i år"
+    assert side.metric[2].label == "Timer tilbage hos Nomeco"
 
     slet_knap = next(b for b in side.button if b.label == "Slet valgt vagt")
     slet_knap.click().run()
     assert lager.Database().hent() == []
     assert "slettet" in side.success[0].value
+
+
+def test_tilfoej_job_og_vaelg_det_til_en_vagt():
+    gem_standard_indstillinger()
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    side.text_input(key="nyt_job_navn").set_value("Eksamensvagt")
+    side.number_input(key="nyt_job_timeloen").set_value(160.0)
+    next(b for b in side.button if b.label == "Tilføj job").click().run()
+    assert not side.exception
+    assert [j.navn for j in lager.hent_indstillinger().jobs] == ["Nomeco", "Eksamensvagt"]
+
+    next(s for s in side.selectbox if s.label == "Job").select(lager.hent_indstillinger().jobs[1])
+    vaelg_tid(side, "Start", time(8))
+    vaelg_tid(side, "Slut", time(12))
+    next(b for b in side.button if b.label == "Gem vagt").click().run()
+    assert not side.exception
+    assert lager.Database().hent()[0].job == "Eksamensvagt"
+    assert "640,00 kr." in side.success[0].value
+
+
+def test_ret_job_med_tillaeg_og_nyt_navn():
+    gem_standard_indstillinger()
+    lager.Database().tilfoej(Vagt(None, date(2026, 12, 5), time(17), time(23), job="Nomeco"))
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    side.text_input(key="ret_job_0_navn").set_value("Nomeco lager")
+    side.number_input(key="ret_job_0_aften").set_value(25.0)
+    next(b for b in side.button if b.label == "Gem ændringer i job").click().run()
+
+    assert not side.exception
+    job = lager.hent_indstillinger().standard_job
+    assert job.navn == "Nomeco lager"
+    assert job.aftentillaeg == 25.0
+    assert lager.Database().hent()[0].job == "Nomeco lager"  # vagten fulgte med
+
+
+def test_job_med_vagter_kan_ikke_slettes():
+    jobs = (Job("Nomeco", 146.9, 10), Job("Eksamensvagt", 160))
+    lager.gem_indstillinger(Indstillinger(jobs, 37, 4000, 12, 20749, 23598))
+    lager.Database().tilfoej(Vagt(None, date.today(), time(8), time(12), job="Eksamensvagt"))
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+    side.selectbox(key="vaelg_job").select(jobs[1]).run()
+    next(b for b in side.button if b.label == "Slet valgt job").click().run()
+    assert "har 1 vagter" in side.error[0].value
+    assert len(lager.hent_indstillinger().jobs) == 2
+
+
+def test_ret_vagt_i_browseren():
+    gem_standard_indstillinger()
+    vagt_id = lager.Database().tilfoej(Vagt(None, date(2026, 11, 21), time(8), time(16)))
+    side = AppTest.from_file(SIDE, default_timeout=30).run()
+
+    dato = next(d for d in side.date_input if d.key == f"ret_dato_{vagt_id}")
+    assert dato.value == date(2026, 11, 21)  # formularen er udfyldt med vagtens værdier
+    dato.set_value(date(2026, 4, 21))
+    next(s for s in side.selectbox if s.key == f"ret_slut_{vagt_id}").select(time(18))
+    next(b for b in side.button if b.label == "Gem ændringer").click().run()
+
+    assert not side.exception
+    rettet = lager.Database().hent_en(vagt_id)
+    assert rettet.dato == date(2026, 4, 21)
+    assert rettet.slut == time(18)
+    assert "rettet" in side.success[0].value

@@ -5,6 +5,7 @@ description = "Hold styr på dine vagter, din løn og dit SU-fribeløb direkte f
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "python-dateutil>=2.8",
     "streamlit>=1.40",
 ]
 

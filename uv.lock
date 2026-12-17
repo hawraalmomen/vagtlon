@@ -1005,6 +1005,7 @@ name = "vagtlon"
 version = "1.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "python-dateutil" },
     { name = "streamlit" },
 ]
 
@@ -1015,7 +1016,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "streamlit", specifier = ">=1.40" }]
+requires-dist = [
+    { name = "python-dateutil", specifier = ">=2.8" },
+    { name = "streamlit", specifier = ">=1.40" },
+]
 
 [package.metadata.requires-dev]
 dev = [

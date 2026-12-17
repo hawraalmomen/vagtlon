@@ -26,8 +26,9 @@ def tal(vaerdi: float, decimaler: int = 1) -> str:
     return f"{vaerdi:.{decimaler}f}".replace(".", ",")
 
 
-def beskriv_vagt(vagt: Vagt) -> str:
+def beskriv_vagt(vagt: Vagt, jobnavn: str | None = None) -> str:
     dag = f"{UGEDAGE[vagt.dato.weekday()]} {vagt.dato.day}/{vagt.dato.month}"
     tid = f"{vagt.start:%H:%M}-{vagt.slut:%H:%M}"
     pause = f" (pause {vagt.pause_minutter} min)" if vagt.pause_minutter else ""
-    return f"{dag} {vagt.dato.year}  {tid}{pause}  {tal(vagt.timer)} t"
+    job = f"  {jobnavn}" if jobnavn else ""
+    return f"{dag} {vagt.dato.year}  {tid}{pause}  {tal(vagt.timer)} t{job}"
