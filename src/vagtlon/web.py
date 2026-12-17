@@ -15,7 +15,6 @@ from vagtlon.fejl import BrugerFejl
 from vagtlon.parsing import parse_tid
 from vagtlon.visning import (
     ESTIMAT_BEMAERKNING,
-    MAANEDER,
     STANDARD_FRIBELOEB_LAVESTE,
     STANDARD_FRIBELOEB_MELLEMSTE,
     beskriv_vagt,
@@ -59,7 +58,6 @@ def gem_besked_og_genindlaes(besked: str) -> None:
 
 def side_status(ind: Indstillinger, database: lager.Database, idag: date) -> None:
     status = beregning.fribeloeb_status(database.hent(idag.year), ind, idag)
-    maaned = MAANEDER[idag.month - 1]
     maanedens_vagter = database.hent(idag.year, idag.month)
     seddel = beregning.beregn_maaned(maanedens_vagter, ind)  # hele måneden
     # "Indtil videre" er kun de vagter, der allerede er gået (til og med i dag).
@@ -67,7 +65,7 @@ def side_status(ind: Indstillinger, database: lager.Database, idag: date) -> Non
 
     kolonne1, kolonne2, kolonne3 = st.columns(3)
     kolonne1.metric(
-        f"Indtil videre i {maaned}",
+        "Indtil videre",
         kr(indtil_nu.netto),
         help="Udbetaling efter skat for vagter til og med i dag",
     )
@@ -86,7 +84,7 @@ def side_status(ind: Indstillinger, database: lager.Database, idag: date) -> Non
     if status.overskredet:
         st.error(f"Du er {kr(-status.tilbage)} over dit SU-fribeløb i {idag.year}.")
 
-    st.subheader(f"Hele {maaned} {idag.year}, inkl. planlagte vagter")
+    st.subheader("Hele måneden, inkl. planlagte vagter")
     st.table(
         {
             "Post": [

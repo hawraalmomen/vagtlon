@@ -179,5 +179,5 @@ def test_indtil_videre_taeller_kun_vagter_til_og_med_i_dag():
         db.tilfoej(Vagt(None, idag.replace(day=28), time(8), time(18)))
     side = AppTest.from_file(SIDE, default_timeout=30).run()
     metric = side.metric[0]
-    assert metric.label.startswith("Indtil videre i")
+    assert metric.label == "Indtil videre"
     assert metric.value == "1.486,63 kr."  # 1.615,90 - 8 % AM-bidrag, under fradraget

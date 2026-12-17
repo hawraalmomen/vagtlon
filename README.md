@@ -58,9 +58,9 @@ Foretrækker du ikke terminalen, så kør `vagtlon web` (eller `uv run vagtlon w
 Eksempel på `vagtlon status`:
 
 ```
-Indtil videre i december: 1.480,78 kr. efter skat
+Indtil videre: 1.480,78 kr. efter skat
 
-Hele december 2026 (estimat, inkl. planlagte vagter)
+Hele måneden (estimat, inkl. planlagte vagter)
   Timer:                         21,5
   Før skat:              3.474,19 kr.
   AM-bidrag:              -277,93 kr.

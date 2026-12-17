@@ -218,13 +218,12 @@ def kommando_status(_args: argparse.Namespace) -> int:
     idag = date.today()
     database = lager.Database()
 
-    maaned = MAANEDER[idag.month - 1]
     maanedens_vagter = database.hent(idag.year, idag.month)
     seddel = beregning.beregn_maaned(maanedens_vagter, ind)  # hele måneden
     # "Indtil videre" er kun de vagter, der allerede er gået (til og med i dag).
     indtil_nu = beregning.beregn_maaned([v for v in maanedens_vagter if v.dato <= idag], ind)
-    print(f"Indtil videre i {maaned}: {kr(indtil_nu.netto)} efter skat\n")
-    print(f"Hele {maaned} {idag.year} (estimat, inkl. planlagte vagter)")
+    print(f"Indtil videre: {kr(indtil_nu.netto)} efter skat\n")
+    print("Hele måneden (estimat, inkl. planlagte vagter)")
     linjer = [("Timer:", tal(seddel.timer)), ("Før skat:", kr(seddel.brutto))]
     if seddel.tillaeg:
         linjer.append(("Heraf tillæg:", kr(seddel.tillaeg)))
