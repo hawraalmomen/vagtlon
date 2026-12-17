@@ -2,7 +2,7 @@
 
 **Kan jeg tage den ekstra vagt, uden at jeg skal betale SU tilbage?**
 
-`vagtlon` er et lille værktøj til terminalen for studerende på SU med et timelønnet studiejob. Du skriver dine vagter ind, og værktøjet viser:
+`vagtlon` er et lille værktøj for studerende på SU med et timelønnet studiejob. Det kan bruges både i terminalen og i browseren. Du skriver dine vagter ind, og værktøjet viser:
 
 - hvad du kan forvente at få udbetalt i denne måned (før skat, AM-bidrag, A-skat, udbetalt)
 - hvor meget du har tjent i år i forhold til dit SU-fribeløb
@@ -16,7 +16,7 @@ Alle data ligger lokalt på din egen computer (`~/.vagtlon`). Løn- og skatteopl
 
 ## Installation
 
-Kræver [uv](https://docs.astral.sh/uv/).
+Kræver [uv](https://docs.astral.sh/uv/). Den eneste afhængighed er Streamlit.
 
 ```bash
 uv tool install git+https://github.com/hawraalmomen/vagtlon
@@ -41,7 +41,12 @@ vagtlon vagt 8-16 20/12 --pause 30   # planlagt vagt med 30 min ubetalt pause
 vagtlon liste                   # vagter i denne måned (eller fx: vagtlon liste 11)
 vagtlon slet 3                  # slet vagt nummer 3
 vagtlon                         # status: løn denne måned og SU-fribeløb i år
+vagtlon web                     # åbn vagtlon i browseren (http://localhost:8501)
 ```
+
+### I browseren
+
+Foretrækker du ikke terminalen, så kør `vagtlon web` (eller `uv run vagtlon web` fra en klon). Siden har tre faner: **Status** (udbetaling, fribeløb og timer tilbage), **Vagter** (registrér og slet vagter) og **Indstillinger**. Den bruger samme database som terminalen, så du kan skifte frit mellem dem. Stop siden med Ctrl+C i terminalen.
 
 Eksempel på `vagtlon status`:
 
@@ -76,7 +81,9 @@ Du kan arbejde ca. 846 timer mere i 2026 inden for fribeløbet.
 
 ```
 src/vagtlon/
-├── cli.py         # kommandoerne og al udskrift (argparse)
+├── cli.py         # kommandoerne i terminalen (argparse)
+├── web.py         # siden i browseren (Streamlit)
+├── visning.py     # fælles tekster og danske talformater
 ├── beregning.py   # løn, skat og fribeløb: rene funktioner uden input/output
 ├── parsing.py     # forstår "17-23", "i-går", "5/12" osv.
 ├── lager.py       # indstillinger (JSON) og vagter (SQLite)
@@ -86,9 +93,11 @@ tests/             # pytest-tests for hvert modul
 
 **Valg:**
 
-- **argparse frem for Typer/Click:** argparse er indbygget i Python, så værktøjet har ingen afhængigheder og kan altid installeres.
+- **argparse frem for Typer/Click:** argparse er indbygget i Python, så CLI'et ikke kræver en ekstra pakke.
 - **SQLite frem for en JSON-fil til vagterne:** SQLite er indbygget, kan filtrere på måned med SQL og skriver sikkert til disken.
-- **Beregning adskilt fra brugerfladen:** `beregning.py` ved intet om terminalen. Derfor kan den testes direkte og genbruges, hvis der senere kommer en grafisk brugerflade.
+- **To brugerflader, én logik:** `beregning.py` og `lager.py` ved intet om terminalen eller browseren. CLI'et og Streamlit-siden kalder de samme funktioner, så en beregning kun findes ét sted.
+- **CLI og Streamlit:** CLI'et er hurtigst for brugere, der er vant til terminalen. Streamlit-siden er til alle andre og kræver ingen HTML eller JavaScript.
+- **Ingen server eller API:** Appen har kun én bruger på egen computer, så et Flask-API ville være ekstra kode uden gevinst. Streamlit kører kun lokalt (localhost), og der sendes ingen brugsstatistik.
 - **BrugerFejl:** forkert input giver en forståelig besked på dansk i stedet for en Python-traceback.
 
 ## Udvikling
