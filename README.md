@@ -19,13 +19,13 @@ Alle data ligger lokalt på din egen computer (`~/.vagtlon`). Løn- og skatteopl
 Kræver [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv tool install git+https://github.com/<dit-brugernavn>/vagtlon
+uv tool install git+https://github.com/hawraalmomen/vagtlon
 ```
 
 Eller fra en klon af repoet:
 
 ```bash
-git clone https://github.com/<dit-brugernavn>/vagtlon
+git clone https://github.com/hawraalmomen/vagtlon
 cd vagtlon
 uv sync
 uv run vagtlon --help
